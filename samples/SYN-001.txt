@@ -1,0 +1,3 @@
+Experience: Built a test fixture catalog for a fictional retail operations team.
+Tools: JavaScript, PostgreSQL, Git.
+Education: Fictional BEng in Computer Engineering.

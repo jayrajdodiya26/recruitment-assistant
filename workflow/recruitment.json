@@ -1,0 +1,183 @@
+{
+  "name": "Synthetic Recruitment Evidence Review",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recruitment-demo/intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b3c4be12-d7d1-42fb-bc41-03f37d1892fa",
+      "name": "Submit Fixture",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fcdde13b-063c-40ea-bb16-248a52e15e62"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fixtures = {\n  \"SYN-001\": [\n    \"Experience: Built a test fixture catalog for a fictional retail operations team.\",\n    \"Tools: JavaScript, PostgreSQL, Git.\",\n    \"Education: Fictional BEng in Computer Engineering.\"\n  ],\n  \"SYN-002\": [\n    \"Experience: Documented handoffs for a fictional customer service rollout.\",\n    \"Tools: TypeScript, HTTP APIs, spreadsheet formulas.\",\n    \"Projects: Created a synthetic weekly workload report.\"\n  ]\n};\nconst body = $input.first().json.body;\nconst candidateId = body?.candidateId;\nif (\n  !body || Object.keys(body).length !== 1 ||\n  typeof candidateId !== 'string' || !Object.hasOwn(fixtures, candidateId)\n) {\n  return [{ json: {\n    status: 'invalid_request',\n    error: 'Send only candidateId for a known synthetic fixture.',\n  } }];\n}\n\nconst sourceLines = fixtures[candidateId];\nconst sectionNames = ['Experience', 'Tools', 'Education', 'Projects'];\nconst evidence = sourceLines.flatMap((quote, index) => {\n  const section = sectionNames.find(name => quote.startsWith(name + ': '));\n  return section ? [{ section, line: index + 1, quote }] : [];\n});\nreturn [{ json: {\n  status: 'pending_review',\n  candidateId,\n  source: 'samples/' + candidateId + '.txt',\n  evidence,\n  reviewerInstruction: 'Compare each quoted line against the synthetic source. Acknowledge the evidence packet only.',\n} }];"
+      },
+      "id": "9621c13c-6969-4c7c-a25c-4375489b02ad",
+      "name": "Collect Synthetic Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.status === \"pending_review\" ? { ...$json, reviewUrl: $execution.resumeUrl } : $json }}",
+        "options": {
+          "responseCode": "={{ $json.status === \"pending_review\" ? 202 : 400 }}"
+        }
+      },
+      "id": "f8e2e3af-793a-4f29-9860-20df3ef25c85",
+      "name": "Return Review Packet",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba5aa0b1-72c8-40d5-bb30-51a8e0516afa",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "pending_review",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2771a0d-e17e-46d4-9906-9f16571c09ba",
+      "name": "Review Required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 15,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "id": "4110a27e-f41b-4d0c-9389-a798ad83a1c3",
+      "name": "Wait for Reviewer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        -100
+      ],
+      "webhookId": "26e03aa3-cae6-4f31-a9a5-5f1c66dc8642"
+    },
+    {
+      "parameters": {
+        "jsCode": "const packet = $('Collect Synthetic Evidence').first().json;\nconst input = $input.first().json;\nconst request = input.body;\nconst outcome = { candidateId: packet.candidateId };\nif (input.status === 'pending_review' && !Object.hasOwn(input, 'body')) {\n  return [{ json: { ...outcome, status: 'expired' } }];\n}\nif (\n  !request || Object.keys(request).length !== 2 ||\n  request.candidateId !== packet.candidateId ||\n  request.acknowledged !== true\n) {\n  return [{ json: { ...outcome, status: 'review_not_recorded' } }];\n}\nreturn [{ json: { ...outcome, status: 'review_acknowledged' } }];"
+      },
+      "id": "9945f3aa-d403-4d00-9b3f-98018b4f99ae",
+      "name": "Record Acknowledgment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Submit Fixture": {
+      "main": [
+        [
+          {
+            "node": "Collect Synthetic Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Synthetic Evidence": {
+      "main": [
+        [
+          {
+            "node": "Return Review Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Review Packet": {
+      "main": [
+        [
+          {
+            "node": "Review Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Required?": {
+      "main": [
+        [
+          {
+            "node": "Wait for Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait for Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Record Acknowledgment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,3 @@
+Experience: Documented handoffs for a fictional customer service rollout.
+Tools: TypeScript, HTTP APIs, spreadsheet formulas.
+Projects: Created a synthetic weekly workload report.
